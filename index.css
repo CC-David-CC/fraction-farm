@@ -246,6 +246,10 @@
   flex-grow: 0;
 }
 
+.fraction-farm-app[data-tier="phone"] .farm-controls {
+  flex-direction: row;
+}
+
 .fraction-farm-app[data-tier="phone"] .farm-controls > .farm-btn {
   width: auto;
   flex: 1 1 110px;
