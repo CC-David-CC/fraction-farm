@@ -26,6 +26,7 @@
 
 .farm-header {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
@@ -60,6 +61,9 @@
 .farm-grade-select {
   padding: 4px 8px;
   border-radius: 6px;
+  min-height: var(--farm-touch-target);
+  color: var(--farm-text);
+  color-scheme: light;
   border: 1px solid var(--farm-border);
   font-weight: 600;
   background: white;
@@ -67,9 +71,8 @@
 
 .farm-main {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   gap: 12px;
-  min-height: 0;
 }
 
 .farm-plots-section {
@@ -145,6 +148,8 @@
   flex: 1;
   background: #f1f8e9;
   border: none;
+  min-width: 0;
+  padding: 0;
   border-right: 1px solid var(--farm-accent);
   cursor: pointer;
   min-height: var(--farm-touch-target);
@@ -157,6 +162,18 @@
 
 .fraction-segment.shaded {
   background: #66bb6a;
+}
+
+.shade-adjust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.fraction-farm-app button:disabled {
+  cursor: default;
+  opacity: .6;
 }
 
 .farm-choices-group {
@@ -173,6 +190,7 @@
   border-radius: 8px;
   font-weight: 700;
   font-size: 1.1rem;
+  color: var(--farm-text);
   cursor: pointer;
   padding: 8px 12px;
   transition: all 0.15s ease;
@@ -213,6 +231,8 @@
 .farm-controls {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
@@ -225,12 +245,25 @@
   flex-direction: column;
 }
 
+.fraction-farm-app[data-tier="phone"] .farm-workbench {
+  order: -1;
+  flex: 0 0 auto;
+}
+
+.fraction-farm-app[data-tier="phone"] .farm-plot {
+  aspect-ratio: auto;
+}
+
+.fraction-farm-app[data-tier="phone"] .plot-kind {
+  display: none;
+}
+
 .fraction-farm-app[data-tier="phone"] .farm-plots-section {
   flex: 0 0 auto;
 }
 
 .fraction-farm-app[data-tier="phone"] .farm-plot-grid {
-  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
 }
 
 .fraction-farm-app[data-tier="phone"] .farm-choice-btn {
@@ -238,11 +271,11 @@
 }
 
 .fraction-farm-app[data-tier="desktop"] .farm-plots-section {
-  flex: 0 0 380px;
+  flex: 0 1 380px;
 }
 
 .fraction-farm-app[data-tier="desktop"] .farm-workbench {
-  flex: 1;
+  flex: 1 1 340px;
 }
 
 .fraction-farm-app[data-tier="4k"] {

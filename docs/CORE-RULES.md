@@ -19,9 +19,11 @@ fractionTask =
   | {kind: "add",     left, right, choices: fraction[]}
 ```
 
-Fractions are canonical `{numerator, denominator}` with denominator 2–12 and
-`0 <= numerator <= denominator` for shading. Improper values are allowed only
-where a task explicitly calls for them.
+Shading and addition use 2–8 parts in grade 4 and 2–12 parts in grade 5.
+Stored fractions use reduced `{numerator, denominator}` pairs. Reducing a
+whole number yields denominator 1. Comparisons, ordering and distractors
+may include improper fractions. Equivalence prompts double both terms
+for display so that the matching reduced value looks different.
 
 ## Operations
 
@@ -54,9 +56,12 @@ order. Deterministic given seed and action history.
 ## Snapshot
 
 Store version, seed, RNG state, plot progress, current task, attempts, stars,
-and phase. Validation rejects denominators outside 2–12, non-integer shading,
-unreduced duplicates among choices, and comparison choices not in the fixed
-set.
+and phase. Validation rejects invalid part counts, non-integer shading, unreduced
+or repeated choices, malformed orders and incorrect answer keys. If an
+old core-2 order task has answer index −1 and every option is a distinct
+unsorted permutation of the three displayed values, restore replaces the
+last distractor with the sorted answer. This preserves the plot, hint,
+score and RNG state. No file changes until the next save.
 
 ## Pure tests before a view
 

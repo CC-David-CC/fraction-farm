@@ -1,5 +1,5 @@
 import {connectGameFiles} from '@webos/learning-game-core/workspace';
-import {FractionFarmSession} from './model.mjs';
+import {FractionFarmSession, equivalentPrompt} from './model.mjs';
 import {computeLayout} from './layout.mjs';
 
 function formatFraction(f) {
@@ -49,23 +49,24 @@ export function mount(host, options = {}) {
   const header = createElement(host, 'header', 'farm-header');
 
   const titleGroup = createElement(host, 'div', 'farm-title-group');
-  const title = createElement(host, 'h1', 'farm-title', '🥕 Fraction Farm');
+  const title = createElement(host, 'h1', 'farm-title', 'Fraction Farm');
   titleGroup.append(title);
 
   const stats = createElement(host, 'div', 'farm-stats');
 
   const gradeSelect = createElement(host, 'select', 'farm-grade-select');
   gradeSelect.setAttribute?.('aria-label', 'Grade Level');
-  if (typeof document !== 'undefined' && gradeSelect instanceof HTMLElement) {
-    gradeSelect.innerHTML = '<option value="4">Grade 4</option><option value="5">Grade 5</option>';
-    gradeSelect.value = String(grade);
-    gradeSelect.onchange = () => {
-      grade = Number(gradeSelect.value);
-      session = new FractionFarmSession(`farm-${Date.now()}`, grade);
-      shadedCount = 0;
-      render();
-    };
+  for (const level of [4, 5]) {
+    const option = createElement(host, 'option', '', `Grade ${level}`);
+    option.value = String(level);
+    gradeSelect.append(option);
   }
+  gradeSelect.value = String(grade);
+  gradeSelect.onchange = () => {
+    const level = Number(gradeSelect.value);
+    gradeSelect.value = String(grade);
+    if (level !== grade) return restart(level);
+  };
 
   const progressBadge = createElement(host, 'span', 'farm-badge farm-progress');
   const starsBadge = createElement(host, 'span', 'farm-badge farm-stars');
@@ -90,7 +91,7 @@ export function mount(host, options = {}) {
   // Controls footer
   const controls = createElement(host, 'footer', 'farm-controls');
 
-  const hintBtn = createElement(host, 'button', 'farm-btn farm-btn-secondary', '💡 Hint');
+  const hintBtn = createElement(host, 'button', 'farm-btn farm-btn-secondary', 'Hint');
   hintBtn.onclick = () => {
     if (session.phase === 'task') {
       const removed = session.hint();
@@ -98,12 +99,19 @@ export function mount(host, options = {}) {
     }
   };
 
-  const newGameBtn = createElement(host, 'button', 'farm-btn farm-btn-outline', '🔄 New Field');
-  newGameBtn.onclick = () => {
+  const newGameBtn = createElement(host, 'button', 'farm-btn farm-btn-outline', 'New Field');
+  newGameBtn.onclick = () => restart(grade);
+
+  async function restart(level) {
+    const previous = session;
+    if (files.requestClose && !await files.requestClose()) return;
+    if (disposed || previous !== session) return;
+    grade = level;
+    gradeSelect.value = String(grade);
     session = new FractionFarmSession(`farm-${Date.now()}`, grade);
     shadedCount = 0;
     render();
-  };
+  }
 
   controls.append(hintBtn, newGameBtn);
 
@@ -120,7 +128,7 @@ export function mount(host, options = {}) {
 
       const plotNum = createElement(host, 'div', 'plot-num', String(idx + 1));
       const plotKind = createElement(host, 'div', 'plot-kind', p.kind);
-      const plotStatus = createElement(host, 'div', 'plot-status', p.solved ? '🌱 Harvested' : idx === session.index ? '🚜 Active' : '🌾 Ready');
+      const plotStatus = createElement(host, 'div', 'plot-status', p.solved ? 'Harvested' : idx === session.index ? 'Active' : 'Ready');
 
       plot.append(plotNum, plotKind, plotStatus);
       plotGrid.append(plot);
@@ -129,20 +137,18 @@ export function mount(host, options = {}) {
 
   function renderWorkbench() {
     workbench.replaceChildren();
+    hintBtn.hidden = session.phase !== 'task' || session.current.kind === 'shade';
+    hintBtn.disabled = hintBtn.hidden || session.current.choices.length <= 2;
     progressBadge.textContent = `Plot ${Math.min(session.index + 1, 12)} / 12`;
-    starsBadge.textContent = `⭐ ${session.stars} stars`;
+    starsBadge.textContent = `${session.stars} stars`;
 
     if (session.phase === 'done') {
       const doneBox = createElement(host, 'div', 'farm-card farm-done');
-      const heading = createElement(host, 'h2', '', '🎉 All 12 Plots Harvested!');
+      const heading = createElement(host, 'h2', '', 'All 12 Plots Harvested!');
       const summary = createElement(host, 'p', '', `Terrific work! You earned ${session.stars} stars. Hints used: ${session.hintsUsed}.`);
 
       const restartBtn = createElement(host, 'button', 'farm-btn farm-btn-primary', 'Plant Another Season');
-      restartBtn.onclick = () => {
-        session = new FractionFarmSession(`farm-${Date.now()}`, grade);
-        shadedCount = 0;
-        render();
-      };
+      restartBtn.onclick = () => restart(grade);
 
       doneBox.append(heading, summary, restartBtn);
       workbench.append(doneBox);
@@ -151,10 +157,10 @@ export function mount(host, options = {}) {
 
     if (session.phase === 'explain') {
       const explainCard = createElement(host, 'div', 'farm-card farm-explain');
-      const heading = createElement(host, 'h2', '', '🌱 Learning Model');
-      const prompt = createElement(host, 'p', '', 'Let us examine this step together to cultivate the solution:');
+      const heading = createElement(host, 'h2', '', 'Learning Model');
+      const prompt = createElement(host, 'p', '', session.explanation);
 
-      const continueBtn = createElement(host, 'button', 'farm-btn farm-btn-primary', 'Continue Farming ▶');
+      const continueBtn = createElement(host, 'button', 'farm-btn farm-btn-primary', 'Continue Farming');
       continueBtn.onclick = () => {
         session.continueAfterMiss();
         shadedCount = 0;
@@ -176,7 +182,7 @@ export function mount(host, options = {}) {
     taskCard.append(taskKindTitle, promptText);
 
     if (task.kind === 'shade') {
-      promptText.textContent = `Divide and shade the field to show ${task.target}/${task.denominator}:`;
+      promptText.textContent = `Shade ${task.target}/${task.denominator} of the field. Choose the last part to shade from the left.`;
 
       const visualField = createElement(host, 'div', 'farm-fraction-bar');
       visualField.setAttribute?.('role', 'group');
@@ -185,10 +191,12 @@ export function mount(host, options = {}) {
       for (let i = 0; i < task.denominator; i++) {
         const seg = createElement(host, 'button', 'fraction-segment');
         seg.setAttribute?.('aria-label', `Part ${i + 1}`);
+        seg.setAttribute?.('aria-pressed', String(i < shadedCount));
         if (i < shadedCount) seg.classList?.add('shaded');
         seg.onclick = () => {
           shadedCount = (i + 1 === shadedCount) ? i : i + 1;
           renderWorkbench();
+          workbench.querySelectorAll?.('.fraction-segment')[i]?.focus();
         };
         visualField.append(seg);
       }
@@ -202,13 +210,25 @@ export function mount(host, options = {}) {
         render();
       };
 
-      taskCard.append(visualField, countDisplay, confirmBtn);
+      countDisplay.setAttribute?.('role', 'status');
+      const adjust = createElement(host, 'div', 'shade-adjust');
+      for (const delta of [-1, 1]) {
+        const step = createElement(host, 'button', 'farm-btn farm-btn-outline', delta === 1 ? 'Shade one' : 'Clear one');
+        step.disabled = delta === 1 ? shadedCount === task.denominator : shadedCount === 0;
+        step.onclick = () => {
+          shadedCount += delta;
+          renderWorkbench();
+          workbench.querySelectorAll?.('.shade-adjust button')[delta === 1 ? 1 : 0]?.focus();
+        };
+        adjust.append(step);
+      }
+      taskCard.append(visualField, countDisplay, adjust, confirmBtn);
     } else if (task.kind === 'compare') {
       promptText.textContent = `Compare the two fraction harvests: ${formatFraction(task.left)}  ___  ${formatFraction(task.right)}`;
 
       const choiceGroup = createElement(host, 'div', 'farm-choices-group');
 
-      ['<', '=', '>'].forEach(op => {
+      task.choices.forEach(op => {
         const btn = createElement(host, 'button', 'farm-choice-btn', op);
         btn.onclick = () => {
           session.answer(op);
@@ -220,11 +240,11 @@ export function mount(host, options = {}) {
       taskCard.append(choiceGroup);
     } else {
       if (task.kind === 'equal') {
-        promptText.textContent = `Find the equivalent fraction harvest for ${formatFraction(task.fraction)}:`;
+        promptText.textContent = `Which fraction equals ${equivalentPrompt(task.fraction)}?`;
       } else if (task.kind === 'add') {
         promptText.textContent = `Combine crop plots: ${formatFraction(task.left)} + ${formatFraction(task.right)} = ?`;
       } else if (task.kind === 'order') {
-        promptText.textContent = 'Choose the correctly ordered fraction yield:';
+        promptText.textContent = 'Choose the fractions in order from smallest to largest.';
       }
 
       const choiceGroup = createElement(host, 'div', 'farm-choices-group');

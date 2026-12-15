@@ -51,7 +51,7 @@ export class FractionFarmSession {
   }
 
   static fromSave(text) {
-    return new FractionFarmSession(decodeSave(text, FRACTION_FARM_APP_ID, FRACTION_FARM_CONTENT_VERSION, validatePayload));
+    return new FractionFarmSession(decodeSave(text, FRACTION_FARM_APP_ID, FRACTION_FARM_CONTENT_VERSION, restorePayload));
   }
 
   get phase() {
@@ -64,6 +64,10 @@ export class FractionFarmSession {
 
   get current() {
     return clone(this.#state.current);
+  }
+
+  get explanation() {
+    return this.phase === "explain" ? explainTask(this.#state.current) : null;
   }
 
   get related() {
@@ -222,7 +226,7 @@ function makeTask(kind, grade, rng) {
     }
     if (values.length !== 3) throw Error("Could not generate a fraction order.");
     const sorted = [...values].sort(compareFractions);
-    const choices = [values];
+    const choices = [sorted];
     for (let attempts = 0; choices.length < 3 && attempts < 200; attempts++) {
       const candidate = rng.shuffle(values);
       if (!choices.some(order => order.every((value, index) => fractionKey(value) === fractionKey(candidate[index])))) choices.push(candidate);
@@ -257,15 +261,24 @@ function makeDifferentTask(previous, grade, rng) {
   throw Error("Could not generate a related fraction task.");
 }
 
+// Keep the saved values canonical while showing a genuinely different expression.
+export function equivalentPrompt(value) {
+  return `${value.numerator * 2}/${value.denominator * 2}`;
+}
+
 function explainTask(task) {
-  if (task.kind === "shade") return `Shade ${task.target} of ${task.denominator} equal parts.`;
-  if (task.kind === "equal") return `${fractionKey(task.fraction)} is equivalent to ${fractionKey(task.choices[task.answerIndex])}.`;
+  if (task.kind === "shade") return `The bottom number counts all ${task.denominator} parts. The top number tells you to shade ${task.target} of them.`;
+  if (task.kind === "equal") return `Divide both numbers in ${equivalentPrompt(task.fraction)} by 2 to get ${fractionKey(task.fraction)}.`;
   if (task.kind === "compare") {
-    const sign = task.answer;
-    return `${fractionKey(task.left)} ${sign} ${fractionKey(task.right)} using a common denominator.`;
+    const denominator = task.left.denominator * task.right.denominator;
+    return `Use the same size parts: ${fractionKey(task.left)} = ${scaledTo(task.left, denominator)}/${denominator}, and ${fractionKey(task.right)} = ${scaledTo(task.right, denominator)}/${denominator}. So ${fractionKey(task.left)} ${task.answer} ${fractionKey(task.right)}.`;
   }
-  if (task.kind === "order") return `Smallest to largest: ${task.fractions.map(fractionKey).join(", ")}.`;
-  return `${fractionKey(task.left)} + ${fractionKey(task.right)} = ${fractionKey(task.choices[task.answerIndex])}.`;
+  if (task.kind === "order") return `Compare two fractions at a time using equal-sized parts. Smallest to largest: ${task.fractions.map(fractionKey).join(", ")}.`;
+  const d = task.denominator;
+  const a = scaledTo(task.left, d), b = scaledTo(task.right, d);
+  const sum = fractionKey(task.choices[task.answerIndex]);
+  const raw = `${a + b}/${d}`;
+  return `Count pieces of the same size: ${a}/${d} + ${b}/${d} = ${raw}${sum === raw ? "" : " = " + sum}.`;
 }
 
 function starCount(firstTry) {
@@ -276,12 +289,52 @@ function starCount(firstTry) {
 
 function validFraction(value, maxDenominator = 12) {
   return exactKeys(value, ["numerator", "denominator"]) && integer(value.numerator, 1, 24) &&
-    integer(value.denominator, 2, maxDenominator) && gcd(value.numerator, value.denominator) === 1;
+    integer(value.denominator, 1, maxDenominator) && gcd(value.numerator, value.denominator) === 1;
 }
 
 function scaledTo(value, denominator) {
   const product = value.numerator * denominator;
   return product % value.denominator === 0 ? product / value.denominator : null;
+}
+
+function validOrderChoices(task, limit) {
+  if (!Array.isArray(task.fractions) || task.fractions.length !== 3 ||
+      !task.fractions.every(value => validFraction(value, limit)) ||
+      !task.fractions.every((value, i) => i === 0 || compareFractions(task.fractions[i - 1], value) < 0) ||
+      !Array.isArray(task.choices) || !integer(task.choices.length, 2, 3)) return false;
+  const keys = task.fractions.map(fractionKey);
+  const seen = new Set();
+  for (const order of task.choices) {
+    if (!Array.isArray(order) || order.length !== 3 || !order.every(value => validFraction(value, limit))) return false;
+    const permutation = order.map(value => keys.indexOf(fractionKey(value)));
+    if (permutation.includes(-1) || new Set(permutation).size !== 3) return false;
+    seen.add(permutation.join());
+  }
+  return seen.size === task.choices.length;
+}
+
+function ascending(order) {
+  return order.every((value, i) => i === 0 || compareFractions(order[i - 1], value) < 0);
+}
+
+function restorePayload(state) {
+  // Earlier core-2 games sometimes saved three distractors (two after a hint).
+  // Recover only that exact defect, including either side of a saved retry.
+  for (const task of [state?.current, state?.related]) {
+    if (task?.kind === "order" && task.answerIndex === -1 &&
+        validOrderChoices(task, state.grade === 4 ? 8 : 12) && !task.choices.some(ascending)) {
+      task.answerIndex = task.choices.length - 1;
+      task.choices[task.answerIndex] = clone(task.fractions);
+    }
+  }
+  validatePayload(state);
+}
+
+function validFractionChoices(task, limit) {
+  return Array.isArray(task.choices) && integer(task.choices.length, 2, 3) &&
+    integer(task.answerIndex, 0, task.choices.length - 1) &&
+    task.choices.every(value => validFraction(value, limit)) &&
+    new Set(task.choices.map(fractionKey)).size === task.choices.length;
 }
 
 function validTask(task, grade) {
@@ -294,10 +347,9 @@ function validTask(task, grade) {
   }
   if (task.kind === "equal") {
     return exactKeys(task, ["kind", "fraction", "choices", "answerIndex", "answer", "denominator", "target"]) &&
-      validFraction(task.fraction, maxDenominator) && Array.isArray(task.choices) && task.choices.length >= 2 && task.choices.length <= 3 &&
-      task.choices.every(value => validFraction(value, maxDenominator)) &&
-      integer(task.answerIndex, 0, 2) && task.answer === null && task.denominator === null && task.target === null &&
-      task.choices.filter(value => compareFractions(value, task.choices[task.answerIndex]) === 0).length === 1;
+      validFraction(task.fraction, maxDenominator) && task.fraction.numerator < task.fraction.denominator &&
+      validFractionChoices(task, maxDenominator) && task.answer === null && task.denominator === null && task.target === null &&
+      compareFractions(task.fraction, task.choices[task.answerIndex]) === 0;
   }
   if (task.kind === "compare") {
     return exactKeys(task, ["kind", "left", "right", "choices", "answer", "answerIndex", "denominator", "target", "fraction"]) &&
@@ -310,23 +362,17 @@ function validTask(task, grade) {
   }
   if (task.kind === "order") {
     return exactKeys(task, ["kind", "fractions", "choices", "answerIndex", "answer", "denominator", "target", "left", "right"]) &&
-      Array.isArray(task.fractions) && task.fractions.length === 3 && task.fractions.every(value => validFraction(value, maxDenominator)) &&
-      task.fractions.every((value, index) => index === 0 || compareFractions(task.fractions[index - 1], value) < 0) &&
-      Array.isArray(task.choices) && task.choices.length >= 2 && task.choices.length <= 3 &&
-      task.choices.every(order => Array.isArray(order) && order.length === 3 && order.every(value => validFraction(value, maxDenominator))) &&
-      task.choices.every(order => order.every(value => task.fractions.some(correct => fractionKey(correct) === fractionKey(value)))) &&
-      task.choices.filter(order => order.every((value, index) => fractionKey(value) === fractionKey(task.fractions[index]))).length === 1 &&
-      integer(task.answerIndex, 0, 2) &&
-      task.choices[task.answerIndex].every((value, index) => fractionKey(value) === fractionKey(task.fractions[index])) &&
+      validOrderChoices(task, maxDenominator) && integer(task.answerIndex, 0, task.choices.length - 1) &&
+      ascending(task.choices[task.answerIndex]) &&
       task.answer === null && task.denominator === null && task.target === null && task.left === null && task.right === null;
   }
+  if (!exactKeys(task, ["kind", "left", "right", "choices", "answerIndex", "answer", "denominator", "target", "fraction", "fractions"]) ||
+      !validFraction(task.left, maxDenominator) || !validFraction(task.right, maxDenominator) ||
+      task.left.numerator >= task.left.denominator || task.right.numerator >= task.right.denominator ||
+      !integer(task.denominator, 2, maxDenominator) || !validFractionChoices(task, maxDenominator)) return false;
   const leftScaled = scaledTo(task.left, task.denominator), rightScaled = scaledTo(task.right, task.denominator);
   const totalScaled = leftScaled === null || rightScaled === null ? null : leftScaled + rightScaled;
-  return exactKeys(task, ["kind", "left", "right", "choices", "answerIndex", "answer", "denominator", "target", "fraction", "fractions"]) &&
-    validFraction(task.left, maxDenominator) && validFraction(task.right, maxDenominator) &&
-    integer(task.denominator, 2, maxDenominator) && Array.isArray(task.choices) && task.choices.length >= 2 && task.choices.length <= 3 &&
-    task.choices.every(value => validFraction(value, maxDenominator)) && integer(task.answerIndex, 0, 2) &&
-    totalScaled !== null &&
+  return totalScaled !== null &&
     task.choices.filter(value => value.numerator * task.denominator === totalScaled * value.denominator).length === 1 &&
     task.choices[task.answerIndex].numerator * task.denominator === totalScaled * task.choices[task.answerIndex].denominator &&
     task.answer === null && task.target === null && task.fraction === null && task.fractions === null &&
@@ -353,5 +399,5 @@ function validatePayload(state) {
     if (state.index >= 12 || !validTask(state.current, state.grade) || state.current.kind !== state.plots[state.index].kind ||
         state.related !== null) throw Error("Invalid active Fraction Farm task.");
   } else if (state.index >= 12 || !validTask(state.current, state.grade) || !validTask(state.related, state.grade) ||
-      state.related.kind !== state.current.kind) throw Error("Invalid related Fraction Farm task.");
+      state.current.kind !== state.plots[state.index].kind || state.related.kind !== state.current.kind) throw Error("Invalid related Fraction Farm task.");
 }

@@ -6,8 +6,26 @@ Educational fraction arithmetic puzzle where players plant and divide crops acro
 
 [Phone view](docs/phone.png) · [Game rules](docs/CORE-RULES.md)
 
-The release candidate opened from Games → Learning & Strategy. The browser check played a turn and closed the window on phone, 1080p and 4K layouts. These screenshots show synthetic gameplay.
+The earlier release candidate opened from Games → Learning & Strategy. The browser check played a turn and closed the window on phone, 1080p and 4K layouts. These screenshots show synthetic gameplay.
 
 Run the native suite in the WebOS npm workspace with `node --test tests/*.test.mjs` from this directory.
 
 Use **Game files → Save** to keep a round as `.fraction-farm.json`. Open that file from WebOS Files to continue playing. Anon files last for this browser tab. Register before leaving to keep them in your account.
+
+## Playing a round
+
+Choose Grade 4 or Grade 5, then select the last field piece you want shaded.
+**Shade one** and **Clear one** provide larger controls for narrow pieces.
+Confirm the shaded amount to advance. A missed answer shows a worked example
+and offers another question on the same plot. **Hint** removes one wrong
+answer on multiple-choice questions. Harvest all 12 plots to see your stars.
+
+## Save compatibility and testing
+
+The core-2 file format is unchanged. The reader accepts reduced whole numbers
+and recovers an earlier ordering question that could omit the correct option.
+See [the recovery rules](docs/CORE-RULES.md) for the exact conditions.
+
+Native Node tests check each plot, recovery, hints and both grades. These tests
+use no graphics device. Browser rendering and WebOS Files still require
+separate checks on GPU and software configurations.
