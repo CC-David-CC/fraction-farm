@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+  /* Desktop sets the content height below its caption. */
   background: var(--farm-bg);
   color: var(--farm-text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -243,6 +243,12 @@
 
 .fraction-farm-app[data-tier="phone"] .farm-main {
   flex-direction: column;
+  flex-grow: 0;
+}
+
+.fraction-farm-app[data-tier="phone"] .farm-controls > .farm-btn {
+  width: auto;
+  flex: 1 1 110px;
 }
 
 .fraction-farm-app[data-tier="phone"] .farm-workbench {

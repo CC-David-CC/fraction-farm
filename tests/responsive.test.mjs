@@ -54,3 +54,11 @@ test("mount contract returns element and disposes cleanly", () => {
   instance.dispose();
   assert.equal(instance.element.children.length, 0);
 });
+
+test("the game leaves room for the Desktop title bar", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const css = await readFile(new URL("../index.css", import.meta.url), "utf8");
+  const roots = [...css.matchAll(/^\.fraction-farm-app\s*\{([^}]+)\}/gm)];
+  assert.ok(roots.length);
+  for (const [, rules] of roots) assert.doesNotMatch(rules, /(?:^|;)\s*height\s*:\s*100%/);
+});
