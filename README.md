@@ -27,11 +27,23 @@ and recovers an earlier ordering question that could omit the correct option.
 See [the recovery rules](docs/CORE-RULES.md) for the exact conditions.
 
 Native Node tests check each plot, recovery, hints and both grades. These tests
-use no graphics device. Browser rendering and WebOS Files still require
-separate checks on GPU and software configurations.
+use no graphics device. See the separate browser results below.
 
 **New Field**, changing grade and **Plant Another Season** start an untitled
 game. If you have unsaved progress, choose Cancel to keep playing or Discard
 to start over. Your previous file stays available in Files. Choose a new
 name when saving the next field. Save any new progress before transferring
 your workspace.
+
+### WebOS compatibility check, 2026-12-15
+
+Fraction Farm ran in a private Chromium preview on the WebOS desktop using
+both NVIDIA RTX PRO 6000 and SwiftShader software rendering. The game uses
+DOM controls and does not need hardware acceleration for the tested tasks.
+The tests checked the renderer independently with WebGL readbacks.
+Guest sessions at 390, 820 and 1366 CSS pixels saved, reopened and
+completed all 12 plots. After a grade change, saving a new field kept
+the original file byte-for-byte intact. A registered session saved at
+plot 9 on NVIDIA and a fresh software session reopened it and finished.
+Touch was emulated. Physical touchscreens, Intel graphics and agent
+commands remain unverified.
