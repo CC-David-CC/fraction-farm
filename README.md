@@ -29,3 +29,9 @@ See [the recovery rules](docs/CORE-RULES.md) for the exact conditions.
 Native Node tests check each plot, recovery, hints and both grades. These tests
 use no graphics device. Browser rendering and WebOS Files still require
 separate checks on GPU and software configurations.
+
+**New Field**, changing grade and **Plant Another Season** start an untitled
+game. If you have unsaved progress, choose Cancel to keep playing or Discard
+to start over. Your previous file stays available in Files. Choose a new
+name when saving the next field. Save any new progress before transferring
+your workspace.

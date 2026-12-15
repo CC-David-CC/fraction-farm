@@ -102,13 +102,20 @@ export function mount(host, options = {}) {
   const newGameBtn = createElement(host, 'button', 'farm-btn farm-btn-outline', 'New Field');
   newGameBtn.onclick = () => restart(grade);
 
-  async function restart(level) {
-    const previous = session;
-    if (files.requestClose && !await files.requestClose()) return;
-    if (disposed || previous !== session) return;
-    grade = level;
+  function restart(level) {
+    if (disposed) return false;
+    const snapshot = new FractionFarmSession(`farm-${Date.now()}`, level).encodeSave();
+    if (files.newDocument) return files.newDocument(snapshot);
+    // Standalone play has no document or host account to detach.
+    if (host?.storage?.workspaceFileContext) return false;
+    restore(snapshot);
+    return true;
+  }
+
+  function restore(snapshot) {
+    session = FractionFarmSession.fromSave(snapshot);
+    grade = session.state.grade;
     gradeSelect.value = String(grade);
-    session = new FractionFarmSession(`farm-${Date.now()}`, grade);
     shadedCount = 0;
     render();
   }
@@ -275,13 +282,7 @@ export function mount(host, options = {}) {
     id: 'fraction-farm',
     title: 'Fraction Farm',
     serialize: () => session.encodeSave(),
-    restore(snapshot) {
-      session = FractionFarmSession.fromSave(snapshot);
-      grade = session.state.grade;
-      gradeSelect.value = String(grade);
-      shadedCount = 0;
-      render();
-    },
+    restore,
   });
 
   render();
