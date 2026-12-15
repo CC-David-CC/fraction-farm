@@ -47,3 +47,15 @@ the original file byte-for-byte intact. A registered session saved at
 plot 9 on NVIDIA and a fresh software session reopened it and finished.
 Touch was emulated. Physical touchscreens, Intel graphics and agent
 commands remain unverified.
+
+## WebOS compatibility review · 15 December 2026
+
+The preview keeps the Fraction Farm source from the previous release and embeds a new Files adapter. It displays an opening message while recovering a saved field.
+
+The guest preview passed six automated Chromium runs on NVIDIA hardware and SwiftShader software rendering at 390, 820 and 1366 pixels wide. The tests recovered the saved field and completed all 12 plots. The first task appeared in 0.77–1.14 seconds after launch on the test host. The two smaller layouts used touch emulation. Physical mobile devices, signed-in recovery, agent commands and this build on the public site still need separate checks.
+
+The tested tasks worked with software rendering. The browser tests checked the graphics adapter independently with WebGL pixel readbacks. They do not establish a hardware GPU requirement.
+
+**Agent and transfer behavior.** Use the visible controls in a shared session. The offline checks found that calling the model directly can change the save without updating the screen. No standalone agent command interface is certified.
+
+Save a new round under a free filename before transferring it. In an in-memory Files test, saving and the workspace transfer callback produced identical bytes for the same progress. The test also confirmed that a stale revision or changed account blocks an update. A live transfer between devices remains unverified.
